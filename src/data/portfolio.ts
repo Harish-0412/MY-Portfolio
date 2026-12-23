@@ -1,16 +1,17 @@
 export interface Project {
   slug: string;
   title: string;
-  fullTitle: string;
   category: string;
-  description: string;
-  longDescription: string;
+  status: string;
+  date?: string;
+  summary: string;
+  challenge: string;
+  approach: string;
+  outcome: string;
   tags: string[];
-  features: string[];
-  liveUrl?: string;
   repositoryUrl?: string;
-  status?: string;
-  accent: string;
+  live?: { label: string; url: string };
+  evidence?: { label: string; path: string };
 }
 
 export interface Capability {
@@ -42,234 +43,138 @@ export interface Credential {
   credentialId?: string;
 }
 
-export interface Stat {
-  label: string;
-  value: string;
-}
-
 const baseUrl = import.meta.env.BASE_URL;
+const github = "https://github.com/Harish-0412";
 
 export const identity = {
-  name: "Harish K",
-  firstName: "Harish",
-  initials: "HK",
-  role: "Software Engineer & AI Developer",
-  tagline: "Building intelligent products. Thoughtfully engineered.",
-  bio: "I build intelligent software products by combining full-stack engineering, machine learning, and scalable system design. My work connects research with practical, user-centric digital experiences.",
-  philosophy:
-    "Scalable, maintainable, and performant systems, built with users in mind.",
-  focus:
-    "AI-powered applications, privacy-preserving learning systems, and next-generation recommendation platforms.",
-  email: "harish04211mw@gmail.com",
-  github: "https://github.com/Harish-0412",
+  name: "Harish Karthikeyan",
+  role: "Software engineer",
+  email: "harishkarthikeyan724@gmail.com",
+  github,
   linkedin: "https://www.linkedin.com/in/harish0412/",
-  avatar: `${baseUrl}profile.png`,
+  resume: `${baseUrl}Harish-Karthikeyan-Resume.pdf`,
+  avatar: `${baseUrl}${encodeURIComponent("Sunlit Portrait at the Mural Window.png")}`,
 };
 
 export const projects: Project[] = [
   {
     slug: "odysseus-afk",
     title: "Odysseus AFK",
-    fullTitle: "Cross-Vendor AFK Control Plane for AI Coding Agents",
-    category: "AI Agent Infrastructure",
-    description:
-      "Step away from your desk. Stay in control of your AI coding agents.",
-    longDescription:
-      "Odysseus AFK is a vendor-neutral control plane for supervising AI coding agents from a phone, tablet, or browser. A local gateway streams agent activity to the web interface, while trust policies and approval gates keep sensitive actions under developer control. Device pairing, secret redaction, and hash-chained audit records support a local-first approach to remote supervision.",
-    tags: [
-      "Next.js",
-      "TypeScript",
-      "Node.js",
-      "WebSockets",
-      "Agent Orchestration",
-    ],
-    features: [
-      "Remote supervision with streamed agent activity",
-      "Policy-based approval gates for sensitive operations",
-      "Device pairing and revocation",
-      "Local execution with secret redaction",
-      "Tamper-evident, hash-chained audit records",
-    ],
-    liveUrl: "https://cross-vendor-afk-control-plane.vercel.app/",
-    repositoryUrl:
-      "https://github.com/Harish-0412/cross-vendor-AFK-control-plane",
-    accent: "#8b91ef",
+    category: "Developer tools",
+    status: "Live app",
+    date: "Aug – Sep 2026",
+    summary: "Developers can approve a coding agent’s next command from their phone. The code runs on their computer, and unanswered requests expire.",
+    challenge:
+      "An agent finishes a change and asks for permission to push. You’ve stepped away from your desk. How can you review the request without giving the agent blanket approval?",
+    approach:
+      "I built a local gateway that streams activity over WebSockets to a dashboard. Each agent adapter translates its own approval requests into a shared format, so developers can review commands from different tools in one place.",
+    outcome:
+      "A remembered approval applies only to the command and scope you chose. Unanswered requests expire and are denied. A September test run passed 860 backend tests, 31 web tests and all 11 end-to-end smoke checks.",
+    tags: ["TypeScript", "Node.js", "WebSockets", "Next.js", "Docker"],
+    repositoryUrl: `${github}/cross-vendor-AFK-control-plane`,
+    live: { label: "View site", url: "https://cross-vendor-afk-control-plane.vercel.app/" },
+    evidence: { label: "See the test results", path: "docs/PROJECT_STATUS_AND_REMAINING_WORK.md" },
   },
   {
     slug: "recoup-b2b",
-    title: "Recoup B2B",
-    fullTitle: "Autonomous B2B Receivables & Promise-to-Pay Agent",
-    category: "Agentic AI · B2B Fintech",
-    description:
-      "Smarter invoice recovery, with payment promises and business policies built in.",
-    longDescription:
-      "Recoup is an autonomous receivables agent that prioritizes overdue invoices by expected recovery value. Deterministic policies cap discounts and contact frequency, while a promise-to-pay watchdog pauses outreach until a commitment is due. The workflow combines Razorpay payment links, signature-verified settlement webhooks, human escalation, and hash-chained decision traces. The public demo uses simulation data and test-mode payment flows.",
-    tags: ["Python", "FastAPI", "XGBoost", "Next.js", "PostgreSQL", "Razorpay"],
-    features: [
-      "Expected-value prioritization of overdue invoices",
-      "Deterministic discount and contact-frequency guardrails",
-      "Promise-to-pay tracking and deadline monitoring",
-      "Signature-verified payment settlement",
-      "Human review and auditable decision traces",
-    ],
-    liveUrl: "https://recoup-b2b.vercel.app/",
-    repositoryUrl:
-      "https://github.com/Harish-0412/Recoup-Autonomous-B2B-Receivables-Promise-to-Pay-Agent",
-    accent: "#ff8a2c",
+    title: "Recoup",
+    category: "Applied AI",
+    status: "Sandbox demo",
+    date: "Sep 2026",
+    summary: "Recoup ranks overdue invoices and pauses reminders when a customer promises to pay. I tested the ranking on 600 synthetic invoices.",
+    challenge:
+      "A customer says they’ll pay on Friday. A reminder on Thursday risks losing their trust. A finance team with hundreds of open invoices needs a way to remember every promise.",
+    approach:
+      "I built a scoring service to rank invoices by expected recovery value. Separate rules cap discounts and contact frequency, pause outreach until the promised date, and route exceptions to a person. Razorpay webhooks confirm settlement.",
+    outcome:
+      "On 600 synthetic invoices, the calibrated logistic regression model achieved a ranking AUC of 0.709, compared with 0.667 for the rules baseline. The demo uses simulated invoices and test payments.",
+    tags: ["Python", "FastAPI", "PostgreSQL", "Next.js", "Razorpay"],
+    repositoryUrl: `${github}/Recoup-Autonomous-B2B-Receivables-Promise-to-Pay-Agent`,
+    live: { label: "Try demo", url: "https://recoup-b2b.vercel.app/dashboard" },
+    evidence: { label: "Read the evaluation", path: "docs/evaluation_report.md" },
   },
   {
     slug: "heimdall",
     title: "Heimdall",
-    fullTitle: "Secure Full-Stack Preview Environments on Kubernetes",
-    category: "Developer Infrastructure",
+    category: "Infrastructure",
     status: "In development",
-    description:
-      "Every pull request, a world of its own. Full-stack previews with security built in.",
-    longDescription:
-      "Heimdall is a developer infrastructure platform in development for isolated, full-stack Kubernetes previews. Its Go CLI validates project configuration and trust policies, then renders staged manifests for applications, dependencies, database initialization, and smoke tests. Dedicated namespaces, resource quotas, restricted pod security, and default-deny network policies provide secure defaults. Automated pull-request creation, deployment, and cleanup remain planned; the landing page illustrates the intended workflow.",
-    tags: ["Go", "Kubernetes", "Helm", "Docker", "React", "TypeScript"],
-    features: [
-      "Strict configuration and trust-policy validation",
-      "Staged Kubernetes manifest rendering",
-      "Dedicated namespaces and security guardrails",
-      "PostgreSQL, Redis, and RabbitMQ dependency support",
-      "Database migration, seed, and smoke-test workflows",
-    ],
-    repositoryUrl: "https://github.com/Harish-0412/Heimdall",
-    accent: "#8fba99",
+    date: "Oct – Dec 2026",
+    summary: "Each pull request gets its own Kubernetes preview. I tested two builds side by side and removed one while the other kept running.",
+    challenge:
+      "Two reviewers are testing different branches. If one deploys to a shared staging server, the other loses the exact build they were reviewing.",
+    approach:
+      "Heimdall connects a GitHub App to a Go control plane. Each preview runs in its own Kubernetes namespace. An approval belongs to a specific commit, so a late build can’t quietly replace the version under review.",
+    outcome:
+      "In a test cluster, two real pull requests ran side by side. Updating one replaced only its preview. Closing it removed its namespace while the other kept serving the original build.",
+    tags: ["Go", "Kubernetes", "GitHub Actions", "PostgreSQL", "Docker"],
+    repositoryUrl: `${github}/Heimdall`,
+    evidence: { label: "Read the acceptance test", path: "docs/p6-live-acceptance.md" },
   },
   {
-    slug: "video-scene-rag",
-    title: "VideoSceneRAG",
-    fullTitle: "RAG-Enhanced Video Scene Understanding",
-    category: "Multimodal AI · Video Understanding",
-    description: "Ask a video a question. Find the moment that answers it.",
-    longDescription:
-      "VideoSceneRAG is a multimodal AI system that combines computer vision, speech recognition, and large language models to understand video content at a semantic level. Users can ask natural-language questions, receive timestamped answers tied to specific scenes, and retrieve clips through conceptual understanding.",
-    tags: [
-      "Computer Vision",
-      "Speech Recognition",
-      "LLMs",
-      "RAG",
-      "Multimodal AI",
-    ],
-    features: [
-      "Natural-language video questions",
-      "Timestamped scene answers",
-      "Semantic clip retrieval",
-      "Combined visual and speech understanding",
-    ],
-    accent: "#c8bfe0",
-  },
-  {
-    slug: "nammaway-ai",
-    title: "NammaWay AI",
-    fullTitle:
-      "Agentic Workflow Orchestration for Urban Relocation: A Hybrid Cloud-Edge Intelligence Framework",
-    category: "Agentic AI · Urban Living",
-    description: "A more personal way to find your place in a new city.",
-    longDescription:
-      "NammaWay AI is a hyper-personalized ecosystem designed to bridge the gap between people and everyday services. From finding a place to stay and exploring a new city to planning campus life, it respects user budgets, explains its choices, and prioritizes individual lifestyles.",
-    tags: [
-      "Agentic AI",
-      "Personalization",
-      "Cloud-Edge Intelligence",
-      "Recommendations",
-    ],
-    features: [
-      "Personalized accommodation discovery",
-      "City exploration",
-      "Campus life planning",
-      "Budget-aware recommendations",
-      "Explainable choices",
-    ],
-    accent: "#d4cba5",
+    slug: "my-connect",
+    title: "MY CONNECT",
+    category: "Full-stack development",
+    status: "Live site",
+    date: "Dec 2026",
+    summary: "A Laravel CRM keeps customer records separate by branch, even when two teams save the same phone number.",
+    challenge:
+      "Customers can contact multiple branches, and staff can move between teams. A shared directory needs to preserve the history of a call while limiting who can read its notes.",
+    approach:
+      "A Laravel API scopes enquiries to the current branch, team and assignee. It encrypts phone numbers and keeps a separate private index for matching them. The Next.js workspace uses the same visibility rules for profiles, timelines and dashboards.",
+    outcome:
+      "The feature tests cover two branches registering the same phone number independently. They also check that employees see only their assigned enquiries and notes when a customer has multiple leads.",
+    tags: ["Laravel", "Next.js", "MySQL", "PHP", "Redis"],
+    repositoryUrl: `${github}/MY-CONNECT-WebApplication`,
+    live: { label: "View site", url: "https://my-connect-web.vercel.app/welcome" },
+    evidence: { label: "See the branch access tests", path: "api/tests/Feature/BranchCrmTest.php" },
   },
 ];
+
+export const experience = [
+  {
+    role: "MLOps & AI Intern",
+    organization: "Aptitude Guru Private Limited",
+    dates: "May – Jun 2026",
+    description:
+      "I built a healthcare application that retrieves relevant medical context before generating a response. I added checks on the output and deployed the service in Docker with FastAPI, Ollama and Qdrant.",
+  },
+  {
+    role: "Deep Learning Research Intern",
+    organization: "National Institute of Technology Tiruchirappalli",
+    dates: "Dec 2025 – Jan 2026",
+    description:
+      "I paired LLaMA with a knowledge graph to study how language models connect ideas across a paragraph. I built the data preparation and evaluation pipelines for the experiments.",
+  },
+];
+
+export const education = {
+  degree: "B.E. in Computer Science and Engineering",
+  specialization: "Artificial Intelligence and Machine Learning",
+  school: "Sri Eshwar College of Engineering, Coimbatore",
+  graduationMonth: "July",
+  graduationYear: 2028,
+};
 
 export const capabilities: Capability[] = [
   {
     id: "engineering",
-    title: "Software engineering",
-    description:
-      "From thoughtful interfaces to APIs and databases, I build the systems behind the experience.",
-    skills: [
-      "Python",
-      "JavaScript",
-      "TypeScript",
-      "Java",
-      "C++",
-      "Node.js",
-      "Express.js",
-      "React.js",
-      "REST APIs",
-      "PostgreSQL",
-      "MySQL",
-      "Database Design",
-      "Query Optimization",
-      "Git",
-      "GitHub",
-      "VS Code",
-      "Postman",
-    ],
+    title: "Full-stack engineering",
+    description: "From the live agent dashboard in Odysseus to the branch-level access rules in MY CONNECT.",
+    skills: ["TypeScript", "React", "Next.js", "Node.js", "WebSockets", "Laravel", "MySQL", "PostgreSQL"],
   },
   {
     id: "intelligence",
-    title: "AI & machine learning",
-    description:
-      "Turning data and research into intelligent applications with contextual understanding.",
-    skills: [
-      "Deep Learning",
-      "Computer Vision",
-      "NLP",
-      "Transformer Architectures",
-      "RAG",
-      "Model Training",
-      "Evaluation",
-      "Jupyter Notebook",
-    ],
+    title: "Applied AI & retrieval",
+    description: "Ranking invoices in Recoup and giving language models access to structured knowledge at NIT Trichy.",
+    skills: ["Python", "FastAPI", "Machine learning", "RAG", "Knowledge graphs", "Qdrant", "Model evaluation"],
   },
   {
-    id: "mobile-design",
-    title: "Mobile & digital experiences",
-    description:
-      "User-centric products across platforms, shaped through prototyping and visual design.",
-    skills: [
-      "Flutter",
-      "Dart",
-      "Kotlin",
-      "Cross-Platform Development",
-      "Android Development",
-      "Figma",
-      "Blender",
-      "UI/UX Prototyping",
-      "3D Asset Design",
-    ],
-  },
-  {
-    id: "analytics",
-    title: "Data & visualization",
-    description:
-      "Making complex information clear through analytics, dashboards, and business intelligence.",
-    skills: ["Power BI", "Tableau", "Data Analysis", "Business Intelligence"],
+    id: "infrastructure",
+    title: "Developer infrastructure",
+    description: "Isolating preview environments in Heimdall and deploying a retrieval service at Aptitude Guru.",
+    skills: ["Go", "Kubernetes", "Docker", "GitHub Actions", "Redis", "Linux"],
   },
 ];
-
-export const experience = {
-  role: "Deep Learning Research Intern",
-  organization: "National Institute of Technology Tiruchirappalli",
-  duration: "1 month",
-  description:
-    "Worked on advanced deep learning systems involving Transformer architectures and Retrieval-Augmented Generation frameworks. Research focused on information retrieval, contextual understanding, and intelligent knowledge generation using modern AI methodologies.",
-  areas: [
-    "Transformer Models",
-    "Large Language Models",
-    "Retrieval-Augmented Generation",
-    "Deep Learning Research",
-    "NLP Applications",
-    "Experimental Evaluation",
-  ],
-};
 
 export const achievements: Achievement[] = [
   {
@@ -645,12 +550,3 @@ export const credentials: Credential[] = credentialRecords.map(
     previewUrl: `${baseUrl}Certificates/previews/${credential.id}.png`,
   }),
 );
-
-export const stats: Stat[] = [
-  { label: "Research internship", value: "01+" },
-  { label: "Hackathons", value: "05+" },
-  { label: "National top 10", value: "02" },
-  { label: "Podium finishes", value: "03" },
-  { label: "Projects built", value: "10+" },
-  { label: "Expertise domains", value: "04+" },
-];

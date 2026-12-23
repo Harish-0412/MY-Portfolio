@@ -10,8 +10,8 @@ type GridPoint = {
   brightness: number;
 };
 
-const spacing = 60;
-const radius = 350;
+const spacing = 52;
+const radius = 250;
 
 export default function InteractiveGrid() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -30,6 +30,8 @@ export default function InteractiveGrid() {
     let disposed = false;
     let width = 0;
     let height = 0;
+    let offsetX = 0;
+    let offsetY = 0;
     let columns = 0;
     let rows = 0;
     let points: GridPoint[] = [];
@@ -45,11 +47,22 @@ export default function InteractiveGrid() {
       lastTime = 0;
     };
 
+    const drawHighlight = (point: GridPoint, neighbor: GridPoint) => {
+      const brightness = (point.brightness + neighbor.brightness) / 2;
+      if (brightness < 0.015) return;
+      context.lineWidth = 0.5 + brightness;
+      context.strokeStyle = `rgba(255, 143, 85, ${brightness * 0.55})`;
+      context.beginPath();
+      context.moveTo(point.x, point.y);
+      context.lineTo(neighbor.x, neighbor.y);
+      context.stroke();
+    };
+
     const draw = () => {
       context.clearRect(0, 0, width, height);
       // A single path keeps the resting grid inexpensive, even on wide displays.
       context.lineWidth = 0.5;
-      context.strokeStyle = "rgba(120, 120, 120, 0.09)";
+      context.strokeStyle = "rgba(160, 160, 160, 0.15)";
       context.beginPath();
       points.forEach((point, index) => {
         const right =
@@ -67,27 +80,14 @@ export default function InteractiveGrid() {
       context.stroke();
 
       points.forEach((point, index) => {
-        const neighbors = [
-          index % columns < columns - 1 ? points[index + 1] : undefined,
-          points[index + columns],
-        ];
-        neighbors.forEach((neighbor) => {
-          if (!neighbor) return;
-          const brightness = (point.brightness + neighbor.brightness) / 2;
-          if (brightness < 0.015) return;
-          context.lineWidth = 0.5 + brightness * 1.4;
-          context.strokeStyle = `rgba(250, 250, 250, ${brightness * 0.48})`;
-          context.beginPath();
-          context.moveTo(point.x, point.y);
-          context.lineTo(neighbor.x, neighbor.y);
-          context.stroke();
-        });
-        context.fillStyle = `rgba(250, 250, 250, ${0.09 + point.brightness * 0.65})`;
+        if (index % columns < columns - 1) drawHighlight(point, points[index + 1]);
+        if (points[index + columns]) drawHighlight(point, points[index + columns]);
+        context.fillStyle = `rgba(255, 225, 205, ${0.18 + point.brightness * 0.7})`;
         context.beginPath();
         context.arc(
           point.x,
           point.y,
-          1.5 + point.brightness * 0.8,
+          1 + point.brightness * 1.35,
           0,
           Math.PI * 2,
         );
@@ -101,7 +101,7 @@ export default function InteractiveGrid() {
       const delta = lastTime ? Math.min((time - lastTime) / 16.667, 2) : 1;
       lastTime = time;
       const damping = Math.pow(0.83, delta);
-      let moving = pointer.active;
+      let moving = false;
 
       points.forEach((point) => {
         const distanceX = pointer.x - point.originX;
@@ -122,7 +122,8 @@ export default function InteractiveGrid() {
           (influence - point.brightness) * Math.min(0.16 * delta, 1);
         if (
           Math.abs(point.velocityX) + Math.abs(point.velocityY) > 0.01 ||
-          point.brightness > 0.005
+          Math.abs(targetX - point.x) + Math.abs(targetY - point.y) > 0.06 ||
+          Math.abs(influence - point.brightness) > 0.005
         ) {
           moving = true;
         }
@@ -138,6 +139,8 @@ export default function InteractiveGrid() {
 
     const resize = () => {
       const bounds = gridBounds.getBoundingClientRect();
+      offsetX = bounds.left + window.scrollX;
+      offsetY = bounds.top + window.scrollY;
       width = Math.round(bounds.width);
       height = Math.round(bounds.height);
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -165,9 +168,8 @@ export default function InteractiveGrid() {
 
     const move = (event: PointerEvent) => {
       if (!interactive() || event.pointerType === "touch") return;
-      const bounds = gridBounds.getBoundingClientRect();
-      pointer.x = event.clientX - bounds.left;
-      pointer.y = event.clientY - bounds.top;
+      pointer.x = event.pageX - offsetX;
+      pointer.y = event.pageY - offsetY;
       pointer.active = true;
       start();
     };

@@ -1,6 +1,6 @@
-# Harish K — Portfolio
+# Harish Karthikeyan — Portfolio
 
-A responsive React and TypeScript portfolio with an editorial layout inspired by the Percy Jackson Framer reference. The frontend features oversized typography, an interactive grid, scroll reveals, project previews and detail views, research experience, achievements, and certification detail views.
+A React and TypeScript portfolio for developer tools, applied AI, and research. It includes four featured project stories, experience and education, a portrait, technical skills, achievements, and seven certificates.
 
 ## Run locally
 
@@ -13,21 +13,36 @@ npm run dev
 
 ```sh
 npm run typecheck
+npm run lint
 npm run build
+npm run preview
 ```
 
-## Update content
+Vite serves development at `/`. Production uses `/MY-Portfolio/` by default and `/` when `VERCEL` is set. The existing Pages workflow runs `npm run build:gh-pages`.
 
-- Personal information, project descriptions, links, skills, achievements, and credentials: `src/data/portfolio.ts`.
-- Page structure and interactions: `src/App.tsx`.
-- Main design and responsive styles: `src/App.css` and `src/index.css`.
-- The looping motion reel between the hero and Selected Works uses the supplied `gxybd2yBLBRv3ATlrNF36QPi9k4.mp4`. Its still-frame poster is `src/assets/reel-poster.jpg`; Vite imports the video as a build asset so both deployment base paths work. Playback is muted and inline, pauses offscreen or in a hidden tab, and offers a keyboard-accessible pause/play control. With reduced motion enabled, it starts as a still image and plays on request.
-- Project previews: `src/components/ProjectArtwork.tsx` and its stylesheet. Odysseus AFK and Recoup use captured landing-page screenshots, and Heimdall uses the supplied landing-page image. Assets are in `src/assets/projects/`. VideoSceneRAG and NammaWay AI retain their labeled product concepts.
-- Portrait and original certificate documents: `public/profile.png` and `public/Certificates/`.
-- Certificate images for the detail views: `public/Certificates/previews/{credential.id}.png`. PDF previews show the first page; original files remain available from each detail view. The NVIDIA and Microsoft SQL AI certificates use the supplied images.
+## Update the portfolio
 
-Each project has a shareable hash URL such as `#project/heimdall`, including projects without a public demo. Project views support keyboard navigation, Escape, and browser history. Heimdall is marked in development and links to its repository; published projects include links to their live sites. The mobile menu supports keyboard focus management, and motion respects the reduced-motion preference.
+- Edit the profile, links, project evidence, education, internships, skills, achievements, and credentials in `src/data/portfolio.ts`.
+- Update page content and layout in `src/App.tsx`, `src/App.css`, and `src/index.css`.
+- Both résumé links use `public/Harish-Karthikeyan-Resume.pdf`. Keep source drafts outside the public directory when preparing a release. Vite copies the entire directory into local builds.
+- The About section loads `src/assets/portrait.webp` with the supplied `public/Sunlit Portrait at the Mural Window.png` as a fallback.
+- `src/components/ProjectArtwork.tsx` renders previews for Odysseus AFK, Recoup, Heimdall, and MY CONNECT from `src/assets/projects/`.
+- Certificate originals live in `public/Certificates/`. Use `public/Certificates/previews/{credential.id}.png` for each preview.
+- The link preview in `public/portfolio-preview.jpg` is a 1200 × 630 capture of the hero. Update its absolute URL in `index.html` if the main domain changes.
 
-The seven credentials in Always learning open detail views at URLs such as `#certification/nvidia` and `#certification/microsoft-sql-ai`. A certificate preview sits beside its meaning, skills, and key concepts on desktop, then stacks above the explanation on mobile. Details include document dates where supplied, an original certificate link, and the issuer's official curriculum. Certification views share the project views' keyboard and history behavior; closing a direct certification link returns to `#recognition`.
+## Navigation and motion
 
-The existing deployment setup is preserved: production assets use `/MY-Portfolio/` for GitHub Pages and `/` when the `VERCEL` environment variable is present. `npm run build:gh-pages` builds for the existing GitHub Pages workflow.
+A link such as `#project/heimdall` or `#certification/nvidia` opens a full-screen detail view. Escape and Back return to the original card. Opening a detail link directly and closing it leads to Work or Recognition. The shared component is `src/components/DetailDialog.tsx`.
+
+Navigation uses native scrolling. The grid in `src/components/InteractiveGrid.tsx` responds to a mouse and stops drawing when it settles or leaves the viewport. The site respects the system preference for reduced motion.
+
+## Hero artwork
+
+The built-in ImageGen tool created the original knot illustration in `src/assets/knot.webp`.
+
+<details>
+<summary>Generation prompt</summary>
+
+Create a square hero artwork for a software engineer’s black portfolio. On pure black, center a single floating asymmetric trefoil knot of finely ribbed charcoal titanium and bright polished silver, with a vivid orange filament following the twisting edges. Sculptural, tactile, high-contrast studio macro render with elegant negative spaces, a dramatic diagonal silhouette, continuous precision-engineered parallel grooves, crisp reflections, and soft warm rim light. Keep the entire sculpture in frame with a little black space around it. No lettering, logos, UI, floor or additional objects.
+
+</details>

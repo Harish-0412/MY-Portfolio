@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 .vercel
 .env*
+
+# Local source for the corrected, public résumé
+/public/harish resume  recent.pdf (2).pdf.pdf

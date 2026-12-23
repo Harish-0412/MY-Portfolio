@@ -1,48 +1,60 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
-  motion,
-  useMotionValue,
-  useReducedMotion,
+  AnimatePresence,
+  LazyMotion,
+  MotionConfig,
+  domAnimation,
+  m as motion,
+  useReducedMotionConfig,
   useScroll,
   useSpring,
   useTransform,
 } from "framer-motion";
 import {
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   ArrowUpRight,
+  Asterisk,
   Check,
   Copy,
-  Pause,
-  Play,
+  Download,
   Plus,
-  X,
 } from "lucide-react";
-import ProjectArtwork from "./components/ProjectArtwork";
+import knot from "./assets/knot.webp";
+import portrait from "./assets/portrait.webp";
+import DetailDialog, { type Detail } from "./components/DetailDialog";
 import InteractiveGrid from "./components/InteractiveGrid";
-import motionReel from "../gxybd2yBLBRv3ATlrNF36QPi9k4.mp4";
-import motionReelPoster from "./assets/reel-poster.jpg";
+import ProjectArtwork from "./components/ProjectArtwork";
 import {
   achievements,
   capabilities,
   credentials,
+  education,
   experience,
   identity,
   projects,
-  stats,
   type Credential,
   type Project,
 } from "./data/portfolio";
 import "./App.css";
 
-const ease = [0.22, 1, 0.36, 1] as const;
+const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function subscribeToMotionPreference(update: () => void) {
+  motionPreference.addEventListener("change", update);
+  return () => motionPreference.removeEventListener("change", update);
+}
+
 const navigation = [
-  { label: "/About me", href: "#about", number: "01" },
-  { label: "/Work", href: "#work", number: "02" },
-  { label: "/Expertise", href: "#expertise", number: "03" },
+  { label: "Work", id: "work" },
+  { label: "Experience", id: "experience" },
+  { label: "About", id: "about" },
+  { label: "Expertise", id: "expertise" },
+  { label: "Recognition", id: "recognition" },
 ];
 
-function RollingText({ children }: { children: ReactNode }) {
+function RollingText({ children }: { children: string }) {
   return (
     <span className="rolling-text">
       <span>{children}</span>
@@ -51,528 +63,100 @@ function RollingText({ children }: { children: ReactNode }) {
   );
 }
 
-function Reveal({
-  children,
-  className = "",
-  delay = 0,
-}: {
-  children: ReactNode;
-  className?: string;
-  delay?: number;
-}) {
-  const reduced = useReducedMotion();
+function Reveal({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
+  const reduced = useReducedMotionConfig();
   return (
     <motion.div
       className={className}
-      initial={reduced ? false : { opacity: 0, y: 48 }}
+      initial={reduced ? false : { opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{ duration: 1.1, delay, ease }}
+      viewport={{ once: true, margin: "0px 0px 45px 0px" }}
+      transition={{ duration: reduced ? 0 : 0.44, delay: reduced ? 0 : delay, ease: [0.22, 1, 0.36, 1] }}
     >
       {children}
     </motion.div>
   );
 }
 
-function SectionTitle({
-  children,
-  number,
-}: {
-  children: string;
-  number: string;
-}) {
-  const reduced = useReducedMotion();
+function SectionHeading({ children, action }: { children: string; action?: ReactNode }) {
   return (
-    <div className="section-title">
-      <span className="section-number">/{number}</span>
-      <h2 aria-label={children}>
-        {children.split(" ").map((word, index) => (
-          <span className="title-word" key={index}>
-            <motion.span
-              aria-hidden="true"
-              initial={reduced ? false : { y: "110%" }}
-              whileInView={{ y: "0%" }}
-              viewport={{ once: true }}
-              transition={{ duration: 1.1, delay: index * 0.07, ease }}
-            >
-              {word}&nbsp;
-            </motion.span>
-          </span>
-        ))}
-      </h2>
+    <Reveal className="section-heading">
+      <h2>{children}</h2>
+      {action}
+    </Reveal>
+  );
+}
+
+function ResumeLink() {
+  return (
+    <a className="button button-outline resume-link" href={identity.resume} download="Harish-Karthikeyan-Resume.pdf">
+      <RollingText>Résumé</RollingText>
+      <Download size={17} />
+    </a>
+  );
+}
+
+function SocialLinks({ showGraduation = false }: { showGraduation?: boolean }) {
+  return (
+    <div className="socials">
+      <a className="text-link" href={identity.github} target="_blank" rel="noopener noreferrer">
+        GitHub <ArrowUpRight size={15} />
+      </a>
+      <a className="text-link" href={identity.linkedin} target="_blank" rel="noopener noreferrer">
+        LinkedIn <ArrowUpRight size={15} />
+      </a>
+      {showGraduation && <span className="graduation">Class of {education.graduationYear}</span>}
     </div>
   );
 }
 
-function LocalTime() {
-  const format = () =>
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Kolkata",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-    }).format(new Date());
-  const [time, setTime] = useState(format);
-  useEffect(() => {
-    const interval = window.setInterval(() => setTime(format()), 30000);
-    return () => window.clearInterval(interval);
-  }, []);
-  return (
-    <span className="local-time">
-      <span>/Local time</span>
-      <time>{time}</time>
-      <span>(IST)</span>
-    </span>
-  );
-}
-
-function MotionReel() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const reduced = useReducedMotion();
-  const [visible, setVisible] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [manualPlayback, setManualPlayback] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setVisible(entry.isIntersecting),
-      { threshold: 0.05 },
-    );
-    observer.observe(video);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    const syncPlayback = () => {
-      if (
-        visible &&
-        document.visibilityState === "visible" &&
-        (manualPlayback ?? !reduced)
-      ) {
-        void video.play().catch(() => setPlaying(false));
-      } else {
-        video.pause();
-      }
-    };
-    syncPlayback();
-    document.addEventListener("visibilitychange", syncPlayback);
-    return () => {
-      document.removeEventListener("visibilitychange", syncPlayback);
-      video.pause();
-    };
-  }, [visible, reduced, manualPlayback]);
-
-  function togglePlayback() {
-    const video = videoRef.current;
-    if (!video) return;
-    if (video.paused) {
-      setManualPlayback(true);
-      void video.play().catch(() => setPlaying(false));
-    } else {
-      setManualPlayback(false);
-      video.pause();
-    }
-  }
-
-  return (
-    <section className="reel-section" aria-label="Motion reel">
-      <motion.div
-        className="reel-frame"
-        initial={reduced ? false : { scale: 0 }}
-        whileInView={{ scale: 1 }}
-        viewport={{ once: true, amount: 0.08 }}
-        transition={{ duration: 1.1, ease }}
-      >
-        <video
-          ref={videoRef}
-          src={motionReel}
-          poster={motionReelPoster}
-          width={1080}
-          height={1350}
-          autoPlay={!reduced}
-          loop
-          muted
-          playsInline
-          preload="metadata"
-          aria-label="Looping black-and-white typography animation"
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-        />
-        <button
-          className="reel-control"
-          type="button"
-          onClick={togglePlayback}
-          aria-label={playing ? "Pause motion reel" : "Play motion reel"}
-        >
-          {playing ? <Pause size={14} /> : <Play size={14} />}
-          <span>{playing ? "Pause" : "Play"}</span>
-        </button>
-      </motion.div>
-    </section>
-  );
-}
-
-function Cursor() {
-  const x = useMotionValue(-100);
-  const y = useMotionValue(-100);
-  const springX = useSpring(x, { stiffness: 450, damping: 35 });
-  const springY = useSpring(y, { stiffness: 450, damping: 35 });
-  const [hovered, setHovered] = useState(false);
-  useEffect(() => {
-    const move = (event: MouseEvent) => {
-      x.set(event.clientX);
-      y.set(event.clientY);
-      setHovered(
-        Boolean((event.target as Element).closest("a, button, summary")),
-      );
-    };
-    const leave = () => {
-      x.set(-100);
-      y.set(-100);
-    };
-    window.addEventListener("mousemove", move);
-    document.addEventListener("mouseleave", leave);
-    return () => {
-      window.removeEventListener("mousemove", move);
-      document.removeEventListener("mouseleave", leave);
-    };
-  }, [x, y]);
-  return (
-    <motion.div
-      aria-hidden="true"
-      className={`cursor ${hovered ? "cursor-active" : ""}`}
-      style={{ left: springX, top: springY }}
-    />
-  );
-}
-
-type ActiveDetail =
-  | { kind: "project"; project: Project }
-  | { kind: "certification"; credential: Credential };
-
-function detailFromHash(): ActiveDetail | undefined {
-  const project = projects.find(
-    (item) => window.location.hash === `#project/${item.slug}`,
-  );
-  if (project) return { kind: "project", project };
-  const credential = credentials.find(
-    (item) => window.location.hash === `#certification/${item.id}`,
-  );
-  if (credential) return { kind: "certification", credential };
-  return undefined;
-}
-
-function DetailDialog({
-  detail,
-  onClose,
-}: {
-  detail: ActiveDetail | undefined;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const reduced = useReducedMotion();
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!detail || !dialog) return;
-    dialog.showModal();
-    dialog.scrollTop = 0;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      dialog.close();
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [detail]);
-  return (
-    <dialog
-      className={`project-dialog ${detail?.kind === "certification" ? "credential-dialog" : ""}`}
-      ref={ref}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      aria-labelledby="detail-dialog-title"
-    >
-      {detail && (
-        <div
-          className={`project-detail ${detail.kind === "certification" ? "credential-detail" : ""}`}
-        >
-          <div className="detail-nav">
-            <span>
-              HARISH K /{" "}
-              {detail.kind === "project" ? "SELECTED WORK" : "CREDENTIALS"}
-            </span>
-            <button onClick={onClose} className="close-detail">
-              <RollingText>Back to portfolio</RollingText>
-              <X size={20} />
-            </button>
-          </div>
-          <motion.div
-            key={
-              detail.kind === "project"
-                ? detail.project.slug
-                : detail.credential.id
-            }
-            initial={reduced ? false : { opacity: 0, y: 35 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, ease }}
-          >
-            {detail.kind === "project" ? (
-              <ProjectContent project={detail.project} />
-            ) : (
-              <CredentialContent credential={detail.credential} />
-            )}
-          </motion.div>
-        </div>
-      )}
-    </dialog>
-  );
-}
-
-function ProjectContent({ project }: { project: Project }) {
-  return (
-    <>
-      <div className="project-detail-meta">
-        <p className="eyebrow">{project.category}</p>
-        {project.status && (
-          <span className="project-status">{project.status}</span>
-        )}
-      </div>
-      <h2 id="detail-dialog-title">{project.title}</h2>
-      <div className="detail-art">
-        <ProjectArtwork slug={project.slug} />
-      </div>
-      <div className="detail-information">
-        <div>
-          <span className="eyebrow">/The project</span>
-          <h3>{project.fullTitle}</h3>
-          <p>{project.longDescription}</p>
-          {(project.liveUrl || project.repositoryUrl) && (
-            <div className="project-actions">
-              {project.liveUrl && (
-                <a
-                  href={project.liveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="outline-link"
-                >
-                  <RollingText>Explore live project</RollingText>
-                  <ArrowUpRight size={18} />
-                </a>
-              )}
-              {project.repositoryUrl && (
-                <a
-                  href={project.repositoryUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="outline-link"
-                >
-                  <RollingText>View source on GitHub</RollingText>
-                  <ArrowUpRight size={18} />
-                </a>
-              )}
-            </div>
-          )}
-        </div>
-        <div>
-          <span className="eyebrow">/Core ideas</span>
-          <ul className="feature-list">
-            {project.features.map((feature) => (
-              <li key={feature}>{feature}</li>
-            ))}
-          </ul>
-          <div className="tags">
-            {project.tags.map((tag) => (
-              <span key={tag}>{tag}</span>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="detail-ending">
-        <span>Have something in mind?</span>
-        <a href={`mailto:${identity.email}`}>
-          <RollingText>Let's build it together</RollingText>
-          <ArrowUpRight size={20} />
-        </a>
-      </div>
-    </>
-  );
-}
-
-function CredentialContent({ credential }: { credential: Credential }) {
-  return (
-    <>
-      <p className="eyebrow">{credential.provider} / Certification</p>
-      <h2 id="detail-dialog-title">{credential.title}</h2>
-      <div className="credential-detail-grid">
-        <div className="credential-proof">
-          <figure className="certificate-preview">
-            <img
-              src={credential.previewUrl}
-              alt={`${credential.title} certificate awarded to ${identity.name}`}
-              decoding="async"
-            />
-            <figcaption>The certificate / {credential.provider}</figcaption>
-          </figure>
-          <div className="credential-document-actions">
-            <a
-              className="outline-link"
-              href={credential.url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <RollingText>Open original certificate</RollingText>
-              <ArrowUpRight size={18} />
-            </a>
-          </div>
-          <dl className="credential-facts">
-            <div>
-              <dt>Issued by</dt>
-              <dd>{credential.provider}</dd>
-            </div>
-            {credential.issuedOn && (
-              <div>
-                <dt>Earned on</dt>
-                <dd>{credential.issuedOn}</dd>
-              </div>
-            )}
-            {credential.expiresOn && (
-              <div>
-                <dt>Valid until</dt>
-                <dd>{credential.expiresOn}</dd>
-              </div>
-            )}
-            {credential.credentialId && (
-              <div className="credential-fact-id">
-                <dt>Credential ID</dt>
-                <dd>{credential.credentialId}</dd>
-              </div>
-            )}
-          </dl>
-        </div>
-        <div className="credential-explanation">
-          <span className="eyebrow">/The credential</span>
-          <h3>What it demonstrates</h3>
-          <p className="credential-description">{credential.description}</p>
-          <div
-            className="tags credential-skills"
-            aria-label="Areas of knowledge"
-          >
-            {credential.skills.map((skill) => (
-              <span key={skill}>{skill}</span>
-            ))}
-          </div>
-          <div className="credential-concepts-heading">
-            <span className="eyebrow">/Knowledge into practice</span>
-            <h3>Skills &amp; concepts</h3>
-          </div>
-          <ol className="credential-concepts">
-            {credential.concepts.map((concept, index) => (
-              <li key={concept.title}>
-                <span className="concept-number" aria-hidden="true">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <div>
-                  <h4>{concept.title}</h4>
-                  <p>{concept.description}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-          {credential.sourceUrl && (
-            <a
-              className="credential-course-link"
-              href={credential.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <RollingText>Explore the official curriculum</RollingText>
-              <ArrowUpRight size={17} />
-            </a>
-          )}
-        </div>
-      </div>
-      <div className="detail-ending">
-        <span>Always learning. Always building.</span>
-        <a href="#work">
-          <RollingText>See selected work</RollingText>
-          <ArrowUpRight size={20} />
-        </a>
-      </div>
-    </>
-  );
-}
-
-export default function App() {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [activeCapability, setActiveCapability] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [copyFailed, setCopyFailed] = useState(false);
-  const [activeDetail, setActiveDetail] = useState(detailFromHash);
+function Header({ menuOpen, onMenuChange }: { menuOpen: boolean; onMenuChange: (open: boolean) => void }) {
+  const [active, setActive] = useState("");
+  const [atEnd, setAtEnd] = useState(false);
   const menuRef = useRef<HTMLElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const copyTimer = useRef<number | undefined>(undefined);
-  const heroRef = useRef<HTMLElement>(null);
-  const reduced = useReducedMotion();
+  const homeRef = useRef<HTMLAnchorElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const { scrollYProgress } = useScroll();
-  const scrollProgress = useSpring(scrollYProgress, {
-    stiffness: 110,
-    damping: 30,
-  });
-  const { scrollYProgress: heroProgress } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
-  });
-  const heroY = useTransform(heroProgress, [0, 1], [0, reduced ? 0 : 75]);
+  const current = atEnd ? "contact" : active;
 
   useEffect(() => {
-    const sync = () =>
-      setActiveDetail((current) => {
-        const next = detailFromHash();
-        if (
-          current?.kind === "project" &&
-          next?.kind === "project" &&
-          current.project === next.project
-        )
-          return current;
-        if (
-          current?.kind === "certification" &&
-          next?.kind === "certification" &&
-          current.credential === next.credential
-        )
-          return current;
-        return next;
-      });
-    window.addEventListener("popstate", sync);
-    window.addEventListener("hashchange", sync);
+    const sections = document.querySelectorAll("main > section[id], footer[id]");
+    let observer: IntersectionObserver;
+    function observeSections() {
+      observer?.disconnect();
+      const line = Math.round(window.innerHeight * 0.34);
+      observer = new IntersectionObserver(entries => {
+        const current = entries.find(entry => entry.isIntersecting);
+        if (current) setActive(current.target.id);
+      }, { rootMargin: `-${line}px 0px -${window.innerHeight - line - 1}px 0px` });
+      sections.forEach(section => observer.observe(section));
+    }
+    observeSections();
+    // The contact section can be too short to reach the navigation marker.
+    const bottom = document.querySelector(".footer-bottom");
+    const endObserver = new IntersectionObserver(([entry]) => setAtEnd(entry.isIntersecting));
+    if (bottom) endObserver.observe(bottom);
+    window.addEventListener("resize", observeSections);
     return () => {
-      window.removeEventListener("popstate", sync);
-      window.removeEventListener("hashchange", sync);
-      window.clearTimeout(copyTimer.current);
+      observer.disconnect();
+      endObserver.disconnect();
+      window.removeEventListener("resize", observeSections);
     };
   }, []);
 
   useEffect(() => {
     if (!menuOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const links = Array.from(
-      menuRef.current?.querySelectorAll<HTMLAnchorElement>("a") || [],
-    );
-    const controls = [menuButtonRef.current, ...links].filter(
-      (control): control is HTMLButtonElement | HTMLAnchorElement =>
-        Boolean(control),
-    );
-    const focusFrame = window.requestAnimationFrame(() => links[0]?.focus());
-    const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
+    const previousOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    const links = menuRef.current?.querySelectorAll("a");
+    const last = links?.[links.length - 1];
+    const first = homeRef.current;
+    const toggle = toggleRef.current;
+    const desktop = window.matchMedia("(min-width: 880px)");
+    const closeMenu = () => onMenuChange(false);
+    function handleKeys(event: KeyboardEvent) {
+      if (event.key === "Escape") closeMenu();
       if (event.key !== "Tab") return;
-      const first = controls[0];
-      const last = controls[controls.length - 1];
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last?.focus();
@@ -580,558 +164,443 @@ export default function App() {
         event.preventDefault();
         first?.focus();
       }
-    };
-    window.addEventListener("keydown", keyboard);
-    return () => {
-      window.cancelAnimationFrame(focusFrame);
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", keyboard);
-      menuButtonRef.current?.focus();
-    };
-  }, [menuOpen]);
-
-  useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 810px)");
-    const closeOnDesktop = () => {
-      if (desktop.matches) setMenuOpen(false);
-    };
-    desktop.addEventListener("change", closeOnDesktop);
-    return () => desktop.removeEventListener("change", closeOnDesktop);
-  }, []);
-
-  function openProject(project: Project) {
-    window.history.pushState(
-      { portfolioProject: true },
-      "",
-      `#project/${project.slug}`,
-    );
-    setActiveDetail({ kind: "project", project });
-  }
-
-  function openCredential(credential: Credential) {
-    window.history.pushState(
-      { portfolioCertification: true },
-      "",
-      `#certification/${credential.id}`,
-    );
-    setActiveDetail({ kind: "certification", credential });
-  }
-
-  function closeDetail() {
-    if (
-      window.history.state?.portfolioProject ||
-      window.history.state?.portfolioCertification
-    )
-      window.history.back();
-    else {
-      const section =
-        activeDetail?.kind === "certification" ? "recognition" : "work";
-      window.history.replaceState(null, "", `#${section}`);
-      window.requestAnimationFrame(() =>
-        document
-          .getElementById(section)
-          ?.scrollIntoView({ behavior: reduced ? "instant" : "smooth" }),
-      );
     }
-    setActiveDetail(undefined);
-  }
+    links?.[0]?.focus({preventScroll:true});
+    window.addEventListener("keydown", handleKeys);
+    desktop.addEventListener("change", closeMenu);
+    return () => {
+      window.removeEventListener("keydown", handleKeys);
+      desktop.removeEventListener("change", closeMenu);
+      document.documentElement.style.overflow = previousOverflow;
+      toggle?.focus({preventScroll:true});
+    };
+  }, [menuOpen, onMenuChange]);
+
+  return (
+    <>
+      <a className="skip-link" href="#main" inert={menuOpen}>Skip to content</a>
+      <header className="site-header">
+        <motion.div className="scroll-progress" style={{ scaleX: scrollYProgress }} aria-hidden="true" />
+        <div className="page-width header-inner">
+          <a className="wordmark" href="#home" aria-label="HK. Harish Karthikeyan, back to home" ref={homeRef} onClick={() => onMenuChange(false)}>
+            HK<span>.</span>
+          </a>
+          <nav className="desktop-nav" aria-label="Main navigation">
+            {navigation.map(item => (
+              <a key={item.id} href={`#${item.id}`} aria-current={current === item.id ? "location" : undefined}>
+                <RollingText>{item.label}</RollingText>
+              </a>
+            ))}
+          </nav>
+          <a className="button button-outline header-contact" href="#contact" aria-current={current === "contact" ? "location" : undefined} onClick={() => onMenuChange(false)}>
+            <RollingText>Get in touch</RollingText>
+            <ArrowUpRight size={17} />
+          </a>
+          <button
+            ref={toggleRef}
+            className="menu-toggle"
+            onClick={() => onMenuChange(!menuOpen)}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-navigation"
+            aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+          >
+            <span />
+            <span />
+          </button>
+        </div>
+      </header>
+      <nav
+        ref={menuRef}
+        id="mobile-navigation"
+        className="mobile-navigation"
+        aria-label="Mobile navigation"
+        inert={!menuOpen}
+      >
+        {[...navigation, { label: "Contact", id: "contact" }].map(item => (
+          <a key={item.id} href={`#${item.id}`} aria-current={current === item.id ? "location" : undefined} onClick={() => onMenuChange(false)}>
+            {item.label}<ArrowUpRight />
+          </a>
+        ))}
+        <a className="mobile-email" href={`mailto:${identity.email}`} onClick={() => onMenuChange(false)}>{identity.email}</a>
+      </nav>
+    </>
+  );
+}
+
+function Hero() {
+  const hero = useRef<HTMLElement>(null);
+  const reduced = useReducedMotionConfig();
+  const { scrollYProgress } = useScroll({ target: hero, offset: ["start start", "end start"] });
+  const drift = useTransform(scrollYProgress, [0, 1], [0, 62]);
+  const rotation = useTransform(scrollYProgress, [0, 1], [0, 9]);
+  const x = useSpring(0, { stiffness: 65, damping: 16 });
+  const y = useSpring(0, { stiffness: 65, damping: 16 });
+  useEffect(() => {
+    if (reduced) {
+      x.jump(0);
+      y.jump(0);
+    }
+  }, [reduced, x, y]);
+  return (
+    <section
+      ref={hero}
+      className="hero"
+      id="home"
+      aria-labelledby="hero-name"
+      onPointerMove={event => {
+        if (reduced || event.pointerType !== "mouse") return;
+        x.set((event.clientX / window.innerWidth - 0.5) * 32);
+        y.set((event.clientY / window.innerHeight - 0.5) * 24);
+      }}
+      onPointerLeave={() => { x.set(0); y.set(0); }}
+    >
+      <div className="hero-grid" aria-hidden="true"><InteractiveGrid /></div>
+      <div className="page-width hero-inner">
+        <div className="hero-copy">
+          <p className="hero-role meta"><Asterisk aria-hidden="true" size={26} strokeWidth={2.65} />{identity.role} <span>/</span> Applied AI</p>
+          <h1 id="hero-name">
+            {identity.name}<span>.</span>
+          </h1>
+          <p className="hero-intro">
+            I build tools that let developers <strong>supervise AI agents</strong> from their phones and <strong>test each pull request</strong> in isolation.
+          </p>
+          <div className="hero-actions">
+            <a className="button button-light view-work" href="#work">
+              <RollingText>View work</RollingText> <ArrowDown size={18} />
+            </a>
+            <ResumeLink />
+          </div>
+          <SocialLinks showGraduation />
+        </div>
+        <motion.div className="hero-art" aria-hidden="true" style={reduced ? undefined : { y: drift, rotate: rotation }}>
+          <motion.img
+            src={knot}
+            width={1254}
+            height={1254}
+            fetchPriority="high"
+            alt=""
+            draggable={false}
+            style={reduced ? undefined : { x, y }}
+          />
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+function Work({ onOpen }: { onOpen: (project: Project) => void }) {
+  return (
+    <section className="section-shell page-width work-section" id="work" aria-label="Selected work">
+      <div className="work-header">
+        <SectionHeading action={
+          <a className="text-link" href={identity.github} target="_blank" rel="noopener noreferrer">
+            More on GitHub <ArrowUpRight size={16} />
+          </a>
+        }>Selected work</SectionHeading>
+        <Reveal className="work-intro" delay={0.04}>
+          <p>My top recognized works across developer tools, applied AI, and full-stack systems. Additional projects and experiments live on GitHub.</p>
+        </Reveal>
+      </div>
+      <div className="projects">
+        {projects.map((project, index) => (
+          <Reveal className="project-entry" key={project.slug} delay={(index % 2) * 0.06}>
+            <article id={project.slug} className="project-row">
+              <div className="project-visual">
+                <button
+                  type="button"
+                  className="project-card"
+                  onClick={() => onOpen(project)}
+                  aria-label={`View ${project.title} project`}
+                  aria-haspopup="dialog"
+                >
+                  <span className="open-project"><ArrowUpRight size={24} /></span>
+                </button>
+                <ProjectArtwork project={project} />
+              </div>
+              <div className="project-name">
+                <h3>{project.title}</h3>
+                <span className="meta">{project.status}</span>
+              </div>
+              <p>{project.summary}</p>
+              <div className="project-links">
+                <button type="button" className="text-link case-link" onClick={() => onOpen(project)} aria-haspopup="dialog" aria-label={`Case study for ${project.title}`}>
+                  Case study<ArrowRight size={16} />
+                </button>
+                {project.repositoryUrl && (
+                  <a className="text-link" href={project.repositoryUrl} aria-label={`GitHub repository for ${project.title}`} target="_blank" rel="noopener noreferrer">
+                    GitHub <ArrowUpRight size={15} />
+                  </a>
+                )}
+                {project.live && (
+                  <a className="text-link" href={project.live.url} aria-label={`${project.live.label} for ${project.title}`} target="_blank" rel="noopener noreferrer">
+                    {project.live.label} <ArrowUpRight size={15} />
+                  </a>
+                )}
+              </div>
+            </article>
+          </Reveal>
+        ))}
+      </div>
+      <Reveal className="work-more" delay={0.06}>
+        <p>These are only my most recognized builds—more projects, prototypes, and source code are available on GitHub.</p>
+        <a className="button button-outline" href={identity.github} target="_blank" rel="noopener noreferrer">
+          <RollingText>Explore GitHub</RollingText>
+          <ArrowUpRight size={17} />
+        </a>
+      </Reveal>
+    </section>
+  );
+}
+
+function Experience() {
+  return (
+    <section className="section-shell page-width" id="experience" aria-label="Experience and education">
+      <SectionHeading>Experience</SectionHeading>
+      <div className="timeline">
+        {experience.map(job => (
+          <Reveal className="timeline-row" key={job.organization}>
+            <span className="meta">{job.dates}</span>
+            <div>
+              <h3>{job.role}</h3>
+              <p className="organization">{job.organization}</p>
+            </div>
+            <p>{job.description}</p>
+          </Reveal>
+        ))}
+        <Reveal className="timeline-row education">
+          <div className="meta">Education</div>
+          <div>
+            <h3>{education.degree}</h3>
+            <p className="organization">{education.specialization}</p>
+          </div>
+          <div className="school">
+            <p>{education.school}</p>
+            <p>Expected {education.graduationMonth} {education.graduationYear}</p>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function About() {
+  return (
+    <section id="about" className="section-shell page-width about-layout" aria-label="About Harish">
+      <Reveal className="portrait-wrap">
+        <picture>
+          <source type="image/webp" srcSet={portrait}/>
+          <img src={identity.avatar} alt="Harish Karthikeyan at a sunlit window" width={1536} height={1024} loading="lazy" decoding="async" />
+        </picture>
+      </Reveal>
+      <Reveal className="about-copy" delay={0.06}>
+        <h2>About me</h2>
+        <p className="about-lead">I’m Harish Karthikeyan, a computer science student driven by curiosity, discipline, and a deep passion for building software that matters.</p>
+        <p>Technology has never felt like just a career path to me—it’s a craft I genuinely love showing up for. Whether I’m unpacking how complex systems behave beneath the surface or exploring how artificial intelligence makes sense of messy real-world problems, I’m energized by turning difficult ideas into clear, reliable, and meaningful software.</p>
+        <p>I believe in earning mastery through hard work: studying deeply, experimenting relentlessly, staying patient when something breaks, and pushing past the first working draft until every detail feels solid. Every challenge, setback, and new concept is fuel to keep growing sharper as an engineer.</p>
+        <a className="text-link" href={identity.resume} target="_blank" rel="noopener noreferrer">
+          View résumé <ArrowUpRight size={17} />
+        </a>
+      </Reveal>
+    </section>
+  );
+}
+
+function Expertise() {
+  const [active, setActive] = useState<string | null>(null);
+  return (
+    <section className="section-shell page-width" id="expertise" aria-label="Technical expertise">
+      <SectionHeading>Expertise</SectionHeading>
+      {capabilities.map(capability => (
+        <Reveal className="capability-row" key={capability.id}>
+          <h3>
+            <button
+              className="capability-toggle"
+              aria-expanded={active === capability.id}
+              aria-controls={`skills-${capability.id}`}
+              onClick={() => setActive(active === capability.id ? null : capability.id)}
+            >
+              <span>{capability.title}</span>
+              <span className="capability-summary">{capability.description}</span>
+              <Plus aria-hidden="true" size={24}/>
+            </button>
+          </h3>
+          <div className="capability-skills" id={`skills-${capability.id}`} inert={active !== capability.id}>
+            <div><div className="tags">
+              {capability.skills.map(skill => <span key={skill}>{skill}</span>)}
+            </div></div>
+          </div>
+        </Reveal>
+      ))}
+    </section>
+  );
+}
+
+function Recognition({ onOpen }: { onOpen: (credential: Credential) => void }) {
+  return (
+    <section className="section-shell page-width" id="recognition" aria-label="Achievements and certifications">
+      <SectionHeading>Recognition</SectionHeading>
+      <div className="recognition-layout">
+        <div>
+          <h3 className="meta">Achievements</h3>
+          {achievements.map(achievement => (
+            <Reveal className="achievement-row" key={achievement.title}>
+              <div>
+                <h4>{achievement.title}</h4>
+                <p>{achievement.description}</p>
+              </div>
+              <span>{achievement.rank}</span>
+            </Reveal>
+          ))}
+        </div>
+        <div id="certifications">
+          <h3 className="meta">Certifications</h3>
+          {credentials.map(credential => (
+            <Reveal key={credential.id}>
+              <button
+                className="credential-row"
+                onClick={() => onOpen(credential)}
+                aria-haspopup="dialog"
+              >
+                <span>
+                  <small>{credential.provider}</small>
+                  <span>{credential.title}</span>
+                </span>
+                <ArrowUpRight size={20} />
+              </button>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Contact({ menuOpen }: { menuOpen: boolean }) {
+  const [copyStatus, setCopyStatus] = useState<"copied" | "failed">();
+  const copyTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
   async function copyEmail() {
+    window.clearTimeout(copyTimer.current);
     try {
       await navigator.clipboard.writeText(identity.email);
-      setCopied(true);
-      setCopyFailed(false);
-      window.clearTimeout(copyTimer.current);
-      copyTimer.current = window.setTimeout(() => setCopied(false), 2500);
+      setCopyStatus("copied");
+      copyTimer.current = window.setTimeout(() => setCopyStatus(undefined), 2300);
     } catch {
-      setCopyFailed(true);
+      setCopyStatus("failed");
     }
   }
 
   return (
-    <>
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
-      <Cursor />
-      <motion.div
-        className="scroll-progress"
-        style={{ scaleX: scrollProgress }}
-        aria-hidden="true"
-      />
-      <motion.header
-        className="site-header"
-        initial={reduced ? false : { y: -86 }}
-        animate={{ y: 0 }}
-        transition={{ duration: 1.2, delay: 0.5, ease }}
-      >
-        <a
-          className="wordmark"
-          href="#home"
-          aria-label="Harish K, back to home"
-        >
-          <RollingText>
-            HARISH K<span className="brand-period">.</span>
-          </RollingText>
-        </a>
-        <nav className="desktop-nav" aria-label="Main navigation">
-          {navigation.map((item) => (
-            <a href={item.href} key={item.number}>
-              <RollingText>{item.label}</RollingText>
-              <sup>{item.number}</sup>
-            </a>
-          ))}
-        </nav>
-        <a className="outline-link header-contact" href="#contact">
-          <RollingText>Let's talk</RollingText>
-          <ArrowUpRight size={18} />
-        </a>
-        <button
-          ref={menuButtonRef}
-          className={`menu-toggle ${menuOpen ? "is-open" : ""}`}
-          onClick={() => setMenuOpen(!menuOpen)}
-          aria-expanded={menuOpen}
-          aria-controls="mobile-navigation"
-          aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-        >
-          <span />
-          <span />
-        </button>
-      </motion.header>
-      <nav
-        ref={menuRef}
-        id="mobile-navigation"
-        className={`mobile-navigation ${menuOpen ? "is-open" : ""}`}
-        aria-label="Mobile navigation"
-        inert={!menuOpen}
-      >
-        {[
-          ...navigation,
-          { label: "/Contact", href: "#contact", number: "04" },
-        ].map((item) => (
-          <a
-            key={item.number}
-            href={item.href}
-            onClick={() => setMenuOpen(false)}
-          >
-            <sup>{item.number}</sup>
-            {item.label}
-            <ArrowUpRight />
-          </a>
-        ))}
-        <a className="mobile-email" href={`mailto:${identity.email}`}>
-          {identity.email}
-        </a>
-      </nav>
-      <main id="main" inert={menuOpen}>
-        <section
-          className="hero"
-          id="home"
-          ref={heroRef}
-          aria-labelledby="hero-name"
-        >
-          <div className="hero-grid" aria-hidden="true">
-            <InteractiveGrid />
-          </div>
-          <motion.div style={{ y: heroY }} className="hero-composition">
-            <div className="hero-topline">
-              <span>SOFTWARE ENGINEER & AI DEVELOPER</span>
-              <span>PERSONAL PORTFOLIO / 2026</span>
-            </div>
-            <div className="hero-first-row">
-              <h1 id="hero-name" aria-label="Harish K">
-                <span className="name-mask">
-                  <motion.span
-                    aria-hidden="true"
-                    initial={reduced ? false : { y: "112%", rotate: 8 }}
-                    animate={{ y: "0%", rotate: 0 }}
-                    transition={{ duration: 1.2, ease }}
-                  >
-                    HARISH
-                  </motion.span>
-                </span>
-                <span className="visually-hidden"> K</span>
-              </h1>
-              <motion.div
-                className="hero-specialties"
-                initial={reduced ? false : { opacity: 0, y: 26 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 1.2, delay: 0.6, ease }}
-              >
-                <ul>
-                  <li>FULL-STACK ENGINEERING</li>
-                  <li>ARTIFICIAL INTELLIGENCE</li>
-                  <li>RESEARCH & INNOVATION</li>
-                </ul>
-                <LocalTime />
-              </motion.div>
-            </div>
-            <div className="hero-second-row">
-              <motion.div
-                className="hero-introduction"
-                initial={reduced ? false : { opacity: 0, y: 70 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.8, delay: 0.4, ease }}
-              >
-                <p>
-                  I turn complex ideas into{" "}
-                  <strong>intelligent products.</strong> Bringing thoughtful
-                  engineering and <strong>AI</strong> together to build things
-                  that matter.
-                </p>
-                <a className="text-link" href="#work">
-                  <RollingText>Explore selected work</RollingText>
-                  <ArrowDown size={18} />
-                </a>
-              </motion.div>
-              <div className="hero-last-name" aria-hidden="true">
-                <span className="name-mask">
-                  <motion.span
-                    initial={reduced ? false : { y: "112%", rotate: -8 }}
-                    animate={{ y: "0%", rotate: 0 }}
-                    transition={{ duration: 1.2, delay: 0.2, ease }}
-                  >
-                    K<span className="name-dot">.</span>
-                  </motion.span>
-                </span>
-              </div>
-            </div>
-            <motion.div
-              className="hero-bottomline"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 1.1, duration: 0.7 }}
-            >
-              <span>/Curiosity. Code. Craft.</span>
-              <a href="#work" aria-label="Scroll to selected work">
-                <span>SCROLL TO DISCOVER</span>
-                <ArrowDown size={17} />
-              </a>
-            </motion.div>
-          </motion.div>
-        </section>
-        <MotionReel />
-        <section
-          id="work"
-          className="work-section section-shell"
-          aria-label="Selected work"
-        >
-          <SectionTitle number="01">SELECTED WORKS</SectionTitle>
-          <nav className="work-index" aria-label="Project index">
-            {projects.map((project, index) => (
-              <a href={`#${project.slug}`} key={project.slug}>
-                <span className="index-number">0{index + 1}</span>
-                <RollingText>{project.title}</RollingText>
-              </a>
-            ))}
-          </nav>
-          <div className="projects">
-            {projects.map((project, index) => (
-              <article
-                id={project.slug}
-                className="project-row"
-                key={project.slug}
-              >
-                <Reveal className="project-summary">
-                  <span className="eyebrow">
-                    /0{index + 1} — {project.category}
-                    {project.status ? ` · ${project.status}` : ""}
-                  </span>
-                  <h3>{project.description}</h3>
-                  <div className="project-tags">
-                    {project.tags.slice(0, 3).map((tag) => (
-                      <span key={tag}>{tag}</span>
-                    ))}
-                  </div>
-                  <button
-                    className="text-link project-read"
-                    onClick={() => openProject(project)}
-                  >
-                    <RollingText>Explore project</RollingText>
-                    <ArrowUpRight size={19} />
-                  </button>
-                </Reveal>
-                <Reveal className="project-preview" delay={0.1}>
-                  <button
-                    className="project-card"
-                    onClick={() => openProject(project)}
-                    aria-label={`View ${project.title} project`}
-                  >
-                    <ProjectArtwork slug={project.slug} />
-                    <span className="project-hover">
-                      <span>VIEW PROJECT</span>
-                      <ArrowUpRight size={22} />
-                    </span>
-                  </button>
-                  <div className="project-caption">
-                    <h3>{project.title.toUpperCase()}</h3>
-                    <span>0{index + 1} / 05</span>
-                  </div>
-                </Reveal>
-              </article>
-            ))}
-          </div>
-          <Reveal className="work-end">
-            <span>Always making. Always learning.</span>
-            <a
-              className="text-link"
-              href={identity.github}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <RollingText>More experiments on GitHub</RollingText>
-              <ArrowUpRight size={18} />
-            </a>
-          </Reveal>
-        </section>
-        <section
-          id="expertise"
-          className="expertise-section section-shell"
-          aria-label="Technical expertise"
-        >
-          <SectionTitle number="02">MY EXPERTISE</SectionTitle>
-          <div className="section-label">/What I do</div>
-          <div className="capabilities">
-            {capabilities.map((capability, index) => (
-              <Reveal key={capability.id}>
-                <div
-                  className={`capability-row ${activeCapability === capability.id ? "expanded" : ""}`}
-                >
-                  <span className="capability-number">0{index + 1}</span>
-                  <div className="capability-content">
-                    <h3 className="capability-heading">
-                      <button
-                        className="capability-toggle"
-                        aria-expanded={activeCapability === capability.id}
-                        aria-controls={`capability-${capability.id}`}
-                        onClick={() =>
-                          setActiveCapability(
-                            activeCapability === capability.id
-                              ? null
-                              : capability.id,
-                          )
-                        }
-                      >
-                        <span>{capability.title}</span>
-                        <Plus size={23} />
-                      </button>
-                    </h3>
-                    <p>{capability.description}</p>
-                    <div
-                      id={`capability-${capability.id}`}
-                      className="capability-skills"
-                      inert={activeCapability !== capability.id}
-                    >
-                      <div className="tags">
-                        {capability.skills.map((skill) => (
-                          <span key={skill}>{skill}</span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </section>
-        <section
-          id="about"
-          className="about-section section-shell"
-          aria-label="About Harish"
-        >
-          <SectionTitle number="03">ABOUT HARISH</SectionTitle>
-          <div className="section-label">/How I think</div>
-          <Reveal>
-            <p className="about-statement">
-              Thoughtful engineering.
-              <br />
-              <span>Research-driven ideas.</span>
-              <br />
-              Products built with purpose.
-            </p>
-          </Reveal>
-          <div className="about-layout">
-            <Reveal className="portrait-wrap">
-              <div className="portrait-grid" aria-hidden="true" />
-              <img
-                src={`${import.meta.env.BASE_URL}profile.png`}
-                alt="Harish K"
-                width="433"
-                height="577"
-                loading="lazy"
-              />
-              <div className="portrait-caption">
-                <span>HARISH K</span>
-                <span>ENGINEER / BUILDER</span>
-              </div>
-            </Reveal>
-            <Reveal className="about-copy" delay={0.15}>
-              <span className="eyebrow">/A little about me</span>
-              <h3>
-                At the intersection of software, intelligence, and possibility.
-              </h3>
-              <p>{identity.bio}</p>
-              <p>{identity.focus}</p>
-              <p className="about-philosophy">{identity.philosophy}</p>
-              <a href="#contact" className="outline-link">
-                <RollingText>Let's build something</RollingText>
-                <ArrowUpRight size={18} />
-              </a>
-            </Reveal>
-          </div>
-          <Reveal className="stats-strip">
-            {stats.map((stat) => (
-              <div className="stat" key={stat.label}>
-                <span>{stat.value}</span>
-                <p>{stat.label}</p>
-              </div>
-            ))}
-          </Reveal>
-        </section>
-        <section
-          id="experience"
-          className="research-section section-shell"
-          aria-label="Research experience"
-        >
-          <div className="section-label">/Research & experience</div>
-          <Reveal className="research-layout">
-            <div>
-              <span className="eyebrow">{experience.duration}</span>
-              <h2>{experience.role}</h2>
-            </div>
-            <div>
-              <h3>{experience.organization}</h3>
-              <p>{experience.description}</p>
-              <div className="tags">
-                {experience.areas.map((area) => (
-                  <span key={area}>{area}</span>
-                ))}
-              </div>
-            </div>
-          </Reveal>
-        </section>
-        <section
-          id="recognition"
-          className="recognition-section section-shell"
-          aria-label="Achievements and certifications"
-        >
-          <SectionTitle number="04">BEYOND THE CODE</SectionTitle>
-          <div className="recognition-layout">
-            <div>
-              <div className="section-label">/Achievements</div>
-              {achievements.map((achievement, index) => (
-                <Reveal
-                  className="achievement-row"
-                  key={achievement.title}
-                  delay={index * 0.03}
-                >
-                  <span className="achievement-index">0{index + 1}</span>
-                  <div>
-                    <h3>{achievement.title}</h3>
-                    <p>{achievement.description}</p>
-                  </div>
-                  <span className="achievement-rank">{achievement.rank}</span>
-                </Reveal>
-              ))}
-            </div>
-            <div className="credentials" id="certifications">
-              <div className="section-label">/Always learning</div>
-              {credentials.map((credential, index) => (
-                <Reveal key={credential.id} delay={index * 0.03}>
-                  <button
-                    className="credential-row"
-                    onClick={() => openCredential(credential)}
-                    aria-label={`View ${credential.title} certificate`}
-                  >
-                    <span className="credential-index">0{index + 1}</span>
-                    <span>
-                      <small>{credential.provider}</small>
-                      <h3>{credential.title}</h3>
-                    </span>
-                    <ArrowUpRight size={21} />
-                  </button>
-                </Reveal>
-              ))}
-              <p className="credential-note">
-                A foundation in AI, backed by continuous learning.
-              </p>
-            </div>
-          </div>
-        </section>
-      </main>
-      <footer
-        inert={menuOpen}
-        id="contact"
-        className="contact-section section-shell"
-      >
-        <div className="footer-socials">
-          <a href={identity.github} target="_blank" rel="noopener noreferrer">
-            <RollingText>GITHUB</RollingText>
-            <ArrowUpRight size={16} />
-          </a>
-          <a href={identity.linkedin} target="_blank" rel="noopener noreferrer">
-            <RollingText>LINKEDIN</RollingText>
-            <ArrowUpRight size={16} />
-          </a>
-          <a href={`mailto:${identity.email}`}>
-            <RollingText>EMAIL</RollingText>
-            <ArrowUpRight size={16} />
-          </a>
-          <a className="back-to-top" href="#home">
-            <RollingText>Back to top</RollingText>
-            <ArrowUp size={16} />
-          </a>
-        </div>
+    <footer id="contact" className="contact-section" inert={menuOpen}>
+      <div className="page-width">
         <Reveal className="contact-layout">
-          <div>
-            <span className="eyebrow">/Have a good problem?</span>
-            <h2>
-              LET'S BUILD
-              <br />
-              SOMETHING
-              <span className="footer-star" aria-hidden="true">
-                *
-              </span>
-            </h2>
-          </div>
-          <div className="contact-copy">
-            <p>
-              A project, a research idea, or a conversation about what's next.
-              I'd love to hear what you're thinking.
-            </p>
-            <div className="email-line">
-              <a href={`mailto:${identity.email}`}>
-                <RollingText>{identity.email}</RollingText>
-              </a>
-              <button
-                className="copy-button"
-                onClick={copyEmail}
-                aria-label="Copy email address"
-              >
-                {copied ? <Check size={18} /> : <Copy size={18} />}
-              </button>
-            </div>
+          <h2>Get in touch<span>.</span></h2>
+          <div className="email-line">
+            <a href={`mailto:${identity.email}`}>{identity.email}</a>
+            <button className="copy-button" onClick={copyEmail} aria-label="Copy email address">
+              {copyStatus === "copied" ? <Check size={19} /> : <Copy size={19} />}
+            </button>
             <span className="copy-status" role="status">
-              {copied
-                ? "Email copied to clipboard."
-                : copyFailed
-                  ? "Select the address to copy it, or click it to send an email."
-                  : ""}
+              {copyStatus === "copied" ? "Email copied" : copyStatus === "failed" ? "Select the email address to copy it." : ""}
             </span>
           </div>
         </Reveal>
-        <div className="footer-name" aria-hidden="true">
-          HARISH K.
-        </div>
         <div className="footer-bottom">
-          <span>
-            © {new Date().getFullYear()} Harish K. All rights reserved.
-          </span>
-          <span>BUILT WITH INTENT.</span>
-          <LocalTime />
+          <span>© {new Date().getFullYear()} {identity.name}</span>
+          <SocialLinks />
+          <a className="text-link" href="#home">Back to top <ArrowUp size={16}/></a>
         </div>
-      </footer>
-      <DetailDialog detail={activeDetail} onClose={closeDetail} />
-    </>
+      </div>
+    </footer>
+  );
+}
+
+function detailFromHash(): Detail | undefined {
+  const project = projects.find(item => window.location.hash === `#project/${item.slug}`);
+  if (project) return { kind: "project", project };
+  const credential = credentials.find(item => window.location.hash === `#certification/${item.id}`);
+  if (credential) return { kind: "credential", credential };
+  return undefined;
+}
+
+export default function App() {
+  const reduced = useSyncExternalStore(subscribeToMotionPreference, () => motionPreference.matches);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [detail, setDetail] = useState(detailFromHash);
+  const returnSection = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    // React mounts the sections after the browser's initial fragment lookup.
+    const hash = window.location.hash;
+    const target = document.getElementById(hash.slice(1));
+    if (!target) return;
+    target.scrollIntoView({ behavior: "instant" });
+    let mounted = true;
+    document.fonts.ready.then(() => {
+      if (mounted && window.location.hash === hash) target.scrollIntoView({ behavior: "instant" });
+    });
+    return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
+    const sync = () => {
+      setMenuOpen(false);
+      setDetail(detailFromHash());
+    };
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+
+  function openDetail(next: Detail) {
+    const hash = next.kind === "project" ? `#project/${next.project.slug}` : `#certification/${next.credential.id}`;
+    returnSection.current = null;
+    if (detail) {
+      // Following projects keeps Back connected to the original portfolio card.
+      window.history.replaceState(window.history.state, "", hash);
+    } else {
+      window.history.pushState({ portfolioDetail: true }, "", hash);
+    }
+    setDetail(next);
+  }
+
+  function closeDetail() {
+    if (!detail) return;
+    if (window.history.state?.portfolioDetail) {
+      window.history.back();
+      return;
+    }
+    returnSection.current = detail.kind === "project" ? "work" : "recognition";
+    window.history.replaceState(null, "", `#${returnSection.current}`);
+    setDetail(undefined);
+  }
+
+  function openProject(project: Project) {
+    openDetail({ kind: "project", project });
+  }
+
+  return (
+    <LazyMotion features={domAnimation} strict>
+    <MotionConfig reducedMotion={reduced ? "always" : "never"}>
+      <Header menuOpen={menuOpen} onMenuChange={setMenuOpen} />
+      <main id="main" inert={menuOpen}>
+        <Hero />
+        <Work onOpen={openProject} />
+        <Experience />
+        <About />
+        <Expertise />
+        <Recognition onOpen={credential => openDetail({kind: "credential", credential})} />
+      </main>
+      <Contact menuOpen={menuOpen} />
+      <AnimatePresence onExitComplete={() => {
+        if (!returnSection.current) return;
+        document.getElementById(returnSection.current)?.scrollIntoView({ behavior: "instant" });
+        returnSection.current = null;
+      }}>
+        {detail && <DetailDialog key="detail" detail={detail} onClose={closeDetail} onNext={openProject} />}
+      </AnimatePresence>
+    </MotionConfig>
+    </LazyMotion>
   );
 }
