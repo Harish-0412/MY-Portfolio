@@ -90,7 +90,7 @@ export const projects: Project[] = [
       "On 600 synthetic invoices, the calibrated logistic regression model achieved a ranking AUC of 0.709, compared with 0.667 for the rules baseline. The demo uses simulated invoices and test payments.",
     tags: ["Python", "FastAPI", "PostgreSQL", "Next.js", "Razorpay"],
     repositoryUrl: `${github}/Recoup-Autonomous-B2B-Receivables-Promise-to-Pay-Agent`,
-    live: { label: "Try demo", url: "https://recoup-b2b.vercel.app/dashboard" },
+    live: { label: "Try demo", url: "https://recoup-b2b.vercel.app" },
     evidence: { label: "Read the evaluation", path: "docs/evaluation_report.md" },
   },
   {
@@ -108,6 +108,7 @@ export const projects: Project[] = [
       "In a test cluster, two real pull requests ran side by side. Updating one replaced only its preview. Closing it removed its namespace while the other kept serving the original build.",
     tags: ["Go", "Kubernetes", "GitHub Actions", "PostgreSQL", "Docker"],
     repositoryUrl: `${github}/Heimdall`,
+    live: {label: "Visit", url:"https://heimdall-previews.netlify.app/"
     evidence: { label: "Read the acceptance test", path: "docs/p6-live-acceptance.md" },
   },
   {
