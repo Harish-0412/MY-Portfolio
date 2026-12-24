@@ -108,7 +108,7 @@ export const projects: Project[] = [
       "In a test cluster, two real pull requests ran side by side. Updating one replaced only its preview. Closing it removed its namespace while the other kept serving the original build.",
     tags: ["Go", "Kubernetes", "GitHub Actions", "PostgreSQL", "Docker"],
     repositoryUrl: `${github}/Heimdall`,
-    live: {label: "Visit", url:"https://heimdall-previews.netlify.app/"
+    live: {label: "Visit", url:"https://heimdall-previews.netlify.app/"},
     evidence: { label: "Read the acceptance test", path: "docs/p6-live-acceptance.md" },
   },
   {
